@@ -11,9 +11,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +59,6 @@ import kotlinx.coroutines.launch
 
 import com.example.scratched.transport.meshBLE.BleScanner
 import com.example.scratched.transport.meshBLE.BleAdvertiser
-import com.example.scratched.feature.chat.ChatPhase
 import com.example.scratched.feature.chat.DirectChat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,11 +119,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            ScratchedTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ChatNavigation(viewModel, Modifier.fillMaxSize().padding(innerPadding)) {
-                        OnboardingFlowScreen(viewModel, Modifier.fillMaxSize())
-                    }
+            val systemDark = isSystemInDarkTheme()
+            var dark by rememberSaveable { mutableStateOf(systemDark) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            ScratchedTheme(darkTheme = dark) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing
+                ) { innerPadding ->
+                    OnboardingFlowScreen(
+                        viewModel,
+                        Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
+                        onToggleTheme = { dark = !dark }
+                    )
                 }
             }
         }
@@ -173,7 +196,11 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun OnboardingFlowScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    private fun OnboardingFlowScreen(
+        viewModel: MainViewModel,
+        modifier: Modifier,
+        onToggleTheme: () -> Unit
+    ) {
         val onboardingState by viewModel.onboardingState.collectAsState()
 
         when (onboardingState) {
@@ -218,31 +245,12 @@ class MainActivity : ComponentActivity() {
                 modifier = modifier,
                 onContinue = { viewModel.onNextClicked() }
             )
-            is OnboardingState.COMPLETED -> MainAppScreenContent(viewModel, modifier)
+            is OnboardingState.COMPLETED -> ChatNavigation(viewModel, modifier, onToggleTheme)
 
             is OnboardingState.FAILED -> {
                 // FailedScreen(errorMessage = (onboardingState as OnboardingState.FAILED).errorMessage)
                 Log.e(TAG, "Onboarding failed: ${(onboardingState as OnboardingState.FAILED).errorMessage}")
             }
-        }
-    }
-
-    @Composable
-    private fun MainAppScreenContent(viewModel: MainViewModel, modifier: Modifier = Modifier) {
-        val chat by viewModel.chat.state.collectAsState()
-        if (chat.peer != null) {
-            DirectChatScreen(chat, viewModel.chat.history, viewModel.chat::send, viewModel::returnToPeople, modifier)
-        } else {
-            val people by viewModel.people.collectAsState()
-            val profile by viewModel.profile.collectAsState()
-            val scanError by viewModel.scanError.collectAsState()
-            val issue = when {
-                scanError != null -> "Не удалось найти людей рядом"
-                chat.phase == ChatPhase.ENDED -> "Не удалось принять соединение"
-                else -> null
-            }
-            NearbyScreen(profile, people, issue, viewModel::openConversation, viewModel::rename,
-                viewModel::retryDiscovery, modifier)
         }
     }
 }
