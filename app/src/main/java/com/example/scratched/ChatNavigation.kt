@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.scratched.feature.chat.ChatState
+import com.example.scratched.feature.chat.ChatPhase
 import kotlinx.coroutines.flow.catch
 
 @Composable
@@ -20,7 +21,8 @@ internal fun ChatNavigation(viewModel: MainViewModel, modifier: Modifier, home: 
     var browsing by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     val live by viewModel.chat.state.collectAsState()
-    val saveFailed by viewModel.chat.history.writeFailed.collectAsState()
+    val sessions by viewModel.chat.states.collectAsState()
+    val saveFailed by viewModel.history.writeFailed.collectAsState()
     Column(modifier) {
         if (saveFailed) Text("Часть сообщений не удалось сохранить на этом устройстве.",
             Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
@@ -34,7 +36,7 @@ internal fun ChatNavigation(viewModel: MainViewModel, modifier: Modifier, home: 
         }
 
         var readFailed by remember { mutableStateOf(false) }
-        val history = viewModel.chat.history
+        val history = viewModel.history
         val threads by remember(history) {
             history.conversations.catch {
                 if (it !is SQLException) throw it
@@ -46,10 +48,14 @@ internal fun ChatNavigation(viewModel: MainViewModel, modifier: Modifier, home: 
         if (thread != null) {
             val people by viewModel.people.collectAsState()
             val nearby = people.find { it.profile.id == thread.peer.id }
-            val connected = live.peer?.id == thread.peer.id
+            val connected = sessions[thread.peer.id]?.phase.let { it == ChatPhase.READY || it == ChatPhase.SETUP }
             val resume: (() -> Unit)? = when {
-                connected -> ({ selected = null; browsing = false })
-                nearby != null && live.peer == null -> ({
+                connected -> ({
+                    viewModel.openConversation(NearbyPerson(thread.peer, ""))
+                    selected = null
+                    browsing = false
+                })
+                nearby != null -> ({
                     viewModel.openConversation(nearby)
                     selected = null
                     browsing = false
@@ -58,7 +64,7 @@ internal fun ChatNavigation(viewModel: MainViewModel, modifier: Modifier, home: 
             }
             DirectChatScreen(ChatState(peer = thread.peer,
                 status = if (nearby != null || connected) "Сохранённая переписка · рядом" else "Сохранённая переписка"),
-                history, {}, { selected = null }, Modifier.fillMaxSize(), saved = true, connect = resume)
+                history, { false }, { selected = null }, Modifier.fillMaxSize(), saved = true, connect = resume)
         } else {
             val back = { selected = null; browsing = false }
             BackHandler(onBack = back)

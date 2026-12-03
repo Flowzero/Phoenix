@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.scratched.transport.meshBLE.BleScanner
 import com.example.scratched.transport.meshBLE.BleAdvertiser
 import com.example.scratched.feature.chat.DirectChat
+import com.example.scratched.feature.chat.ChatHistory
 import com.example.scratched.utilities.stateManagers.BluetoothStateManager
 import com.example.scratched.utilities.stateManagers.LocationStateManager
 import com.example.scratched.onboarding.OnboardingFlowCoordinator
@@ -13,6 +14,7 @@ import com.example.scratched.utilities.PermissionsManager
 
 class MainViewModelFactory(
     private val chat: DirectChat,
+    private val history: ChatHistory,
     private val permissionsManager: PermissionsManager,
     private val bluetoothStateManager: BluetoothStateManager,
     private val locationStateManager: LocationStateManager,
@@ -38,7 +40,8 @@ class MainViewModelFactory(
                 permissionsManager = permissionsManager,
                 gattClientManager = gattClientManager,
                 gattServerManager = gattServerManager,
-                chat = chat
+                chat = chat,
+                history = history
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

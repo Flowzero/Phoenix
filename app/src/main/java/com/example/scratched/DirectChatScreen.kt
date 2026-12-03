@@ -22,7 +22,7 @@ import com.example.scratched.feature.chat.ChatPhase
 import com.example.scratched.feature.chat.ChatState
 
 @Composable
-fun DirectChatScreen(state: ChatState, history: ChatHistory, send: (String) -> Unit, close: () -> Unit,
+fun DirectChatScreen(state: ChatState, history: ChatHistory, send: (String) -> Boolean, close: () -> Unit,
                      modifier: Modifier = Modifier, saved: Boolean = false, connect: (() -> Unit)? = null) {
     val peer = state.peer ?: return
     var count by rememberSaveable(peer.id) { mutableIntStateOf(100) }
@@ -77,7 +77,7 @@ fun DirectChatScreen(state: ChatState, history: ChatHistory, send: (String) -> U
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Сообщение") },
                     shape = RoundedCornerShape(22.dp), maxLines = 4, isError = tooLong)
-                FilledIconButton(onClick = { send(draft); draft = "" },
+                FilledIconButton(onClick = { if (send(draft)) draft = "" },
                     enabled = state.phase == ChatPhase.READY && !state.sending && draft.isNotBlank() && !tooLong) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Отправить")
                 }

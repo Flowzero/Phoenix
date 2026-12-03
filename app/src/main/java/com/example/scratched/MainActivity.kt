@@ -49,7 +49,9 @@ import kotlinx.coroutines.launch
 
 import com.example.scratched.transport.meshBLE.BleScanner
 import com.example.scratched.transport.meshBLE.BleAdvertiser
-import com.example.scratched.feature.chat.ChatPhase
+import com.example.scratched.feature.chat.ChatHistory
+import com.example.scratched.transport.meshBLE.BleLinkFactory
+import com.example.scratched.utilities.MainThreadChatScheduler
 import com.example.scratched.feature.chat.DirectChat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,13 +67,17 @@ class MainActivity : ComponentActivity() {
     private val managerScope = CoroutineScope(Dispatchers.IO+ SupervisorJob())
 
     private val viewModel: MainViewModel by this.viewModels {
+        val profileRepository = UserProfilePrefsRepository(applicationContext)
         val advertiser = BleAdvertiser(
             applicationContext,
             PermissionsManager(applicationContext),
-            UserProfilePrefsRepository(applicationContext)
+            profileRepository
         )
+        val history = ChatHistory.shared(applicationContext)
         MainViewModelFactory(
-            chat = DirectChat(applicationContext, advertiser),
+            chat = DirectChat(BleLinkFactory(applicationContext, advertiser), { profileRepository.currentProfile },
+                { peer, message -> history.save(peer, message) }, MainThreadChatScheduler()),
+            history = history,
             permissionsManager = PermissionsManager(this),
             bluetoothStateManager = BluetoothStateManager(
                 this,
@@ -230,15 +236,18 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun MainAppScreenContent(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         val chat by viewModel.chat.state.collectAsState()
-        if (chat.peer != null) {
-            DirectChatScreen(chat, viewModel.chat.history, viewModel.chat::send, viewModel::returnToPeople, modifier)
+        val peer = chat.peer
+        if (peer != null) {
+            DirectChatScreen(chat, viewModel.history, { text -> viewModel.chat.send(peer.id, text) },
+                viewModel::returnToPeople, modifier)
         } else {
             val people by viewModel.people.collectAsState()
             val profile by viewModel.profile.collectAsState()
             val scanError by viewModel.scanError.collectAsState()
+            val listenerError by viewModel.chat.listenerError.collectAsState()
             val issue = when {
                 scanError != null -> "Не удалось найти людей рядом"
-                chat.phase == ChatPhase.ENDED -> "Не удалось принять соединение"
+                listenerError != null -> listenerError
                 else -> null
             }
             NearbyScreen(profile, people, issue, viewModel::openConversation, viewModel::rename,

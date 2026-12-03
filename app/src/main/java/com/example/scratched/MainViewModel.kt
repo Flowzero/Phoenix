@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.scratched.transport.meshBLE.BleScanner
 import com.example.scratched.transport.meshBLE.BleAdvertiser
 import com.example.scratched.feature.chat.DirectChat
+import com.example.scratched.feature.chat.ChatHistory
+import com.example.scratched.feature.chat.ChatPhase
 import com.example.scratched.transport.meshBLE.AdvertisingPhase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,6 +37,7 @@ class MainViewModel(
     private val permissionsManager: PermissionsManager,
     private val gattClientManager: BleScanner,
     val chat: DirectChat,
+    val history: ChatHistory,
     private val gattServerManager: BleAdvertiser
 ) : ViewModel() {
     companion object {
@@ -96,6 +99,7 @@ class MainViewModel(
             }
         }
         viewModelScope.launch { onboardingState.collect { reconcileDiscovery() } }
+        viewModelScope.launch { chat.states.collect { refreshPeople() } }
         viewModelScope.launch {
             gattClientManager.discoveredDevices.collect { result ->
                 if (discovery == null) return@collect
@@ -106,7 +110,11 @@ class MainViewModel(
     }
 
     private fun refreshPeople() {
-        _people.value = directory.present(android.os.SystemClock.elapsedRealtime())
+        val nearby = directory.present(android.os.SystemClock.elapsedRealtime())
+        val connected = chat.states.value.values.filter { it.phase == ChatPhase.READY || it.phase == ChatPhase.SETUP }
+            .mapNotNull { it.peer }.map { NearbyPerson(it, "") }
+        _people.value = (nearby + connected).distinctBy { it.profile.id }
+            .sortedWith(compareBy({ it.profile.name }, { it.profile.id }))
     }
 
     fun setForeground(visible: Boolean) {
@@ -143,26 +151,29 @@ class MainViewModel(
 
     fun openConversation(person: NearbyPerson) {
         val current = directory.present(android.os.SystemClock.elapsedRealtime()).find { it.profile.id == person.profile.id }
-        if (discovery != null && current != null && chat.state.value.peer == null) {
-            chat.connect(current.address, current.profile)
-        }
+        if (discovery == null) return
+        if (chat.selectConnected(person.profile.id)) return
+        if (current != null) chat.connect(current.address, current.profile)
     }
 
     fun returnToPeople() {
-        if (discovery != null) chat.host() else chat.close()
+        chat.deselect()
     }
 
     fun retryDiscovery() {
         if (discovery == null) return
         gattClientManager.startScanning()
-        if (chat.state.value.peer == null) chat.host()
+        chat.host()
     }
 
     fun rename(name: String) {
         if (UserProfile.validName(name) && name != profile.value.name) {
             gattServerManager.rename(name)
             _profile.value = gattServerManager.profile
-            if (discovery != null && chat.state.value.peer == null) chat.host()
+            if (discovery != null) {
+                gattServerManager.stopAdvertising()
+                chat.host()
+            }
         }
     }
 

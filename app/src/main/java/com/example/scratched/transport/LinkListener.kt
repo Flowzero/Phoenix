@@ -1,7 +1,9 @@
 package com.example.scratched.transport
 
-/** All callbacks run inside dispatch; onReady means transport readiness, not session readiness. */
-
+/** Callbacks are serialized on the coordinator thread. A transport adapter may use
+ * dispatch to enqueue a callback, or invoke it directly when already on that thread.
+ * onReady indicates link readiness, not completion of the application handshake.
+ */
 internal interface LinkListener {
     fun dispatch(source: Transport, action: () -> Unit)
     fun onListening(source: Transport)
