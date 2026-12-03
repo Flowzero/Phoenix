@@ -1,18 +1,23 @@
-@file:Suppress("DEPRECATION")
-package com.example.scratched.transport.meshBLE
+package com.example.scratched.transport.BLE.client
 
 import android.annotation.SuppressLint
-import android.bluetooth.*
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
-import com.example.scratched.constants.AppConstants.GATT
-import com.example.scratched.transport.LinkListener
+import com.example.scratched.constants.AppConstants
+import com.example.scratched.transport.ConnectionListener
 import com.example.scratched.transport.Transport
 
 @SuppressLint("MissingPermission")
-internal class ClientLinkManager(
+internal class BleClient(
     private val context: Context,
-    private val listener: LinkListener,
+    private val listener: ConnectionListener,
     private val device: BluetoothDevice
 ) : BluetoothGattCallback(), Transport {
     private var client: BluetoothGatt? = null
@@ -37,8 +42,9 @@ internal class ClientLinkManager(
     }
 
     override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = listener.dispatch(this) {
-        val characteristic = gatt.getService(GATT.SERVICE_UUID)?.getCharacteristic(GATT.CHARACTERISTIC_UUID)
-        val descriptor = characteristic?.getDescriptor(GATT.DESCRIPTOR_UUID)
+        val characteristic = gatt.getService(AppConstants.GATT.SERVICE_UUID)?.getCharacteristic(
+            AppConstants.GATT.CHARACTERISTIC_UUID)
+        val descriptor = characteristic?.getDescriptor(AppConstants.GATT.DESCRIPTOR_UUID)
         if (status != BluetoothGatt.GATT_SUCCESS || characteristic == null || descriptor == null) {
             listener.onError(this, "На этом телефоне не открыт сервис Phoenix")
         } else {
@@ -55,7 +61,7 @@ internal class ClientLinkManager(
     }
 
     override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = listener.dispatch(this) {
-        if (descriptor.uuid == GATT.DESCRIPTOR_UUID && !subscribed) {
+        if (descriptor.uuid == AppConstants.GATT.DESCRIPTOR_UUID && !subscribed) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 subscribed = true
                 listener.onReady(this)
@@ -78,7 +84,7 @@ internal class ClientLinkManager(
     }
 
     override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = listener.dispatch(this) {
-        if (characteristic.uuid == GATT.CHARACTERISTIC_UUID) {
+        if (characteristic.uuid == AppConstants.GATT.CHARACTERISTIC_UUID) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 listener.onError(this, "Не удалось отправить данные ($status)")
             } else listener.onDataSent(this)
@@ -86,7 +92,7 @@ internal class ClientLinkManager(
     }
 
     override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-        if (characteristic.uuid == GATT.CHARACTERISTIC_UUID) {
+        if (characteristic.uuid == AppConstants.GATT.CHARACTERISTIC_UUID) {
             val bytes = value.copyOf()
             listener.dispatch(this) {
                 if (subscribed) listener.onDataReceived(this, bytes)

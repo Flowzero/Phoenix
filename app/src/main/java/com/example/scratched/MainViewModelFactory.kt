@@ -2,8 +2,8 @@ package com.example.scratched
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.scratched.transport.meshBLE.BleScanner
-import com.example.scratched.transport.meshBLE.BleAdvertiser
+import com.example.scratched.transport.BLE.BleScanner
+import com.example.scratched.transport.BLE.BleAdvertiser
 import com.example.scratched.feature.chat.DirectChat
 import com.example.scratched.utilities.stateManagers.BluetoothStateManager
 import com.example.scratched.utilities.stateManagers.LocationStateManager

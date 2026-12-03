@@ -5,10 +5,10 @@ import com.example.scratched.user.UserProfile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.scratched.transport.meshBLE.BleScanner
-import com.example.scratched.transport.meshBLE.BleAdvertiser
+import com.example.scratched.transport.BLE.BleScanner
+import com.example.scratched.transport.BLE.BleAdvertiser
 import com.example.scratched.feature.chat.DirectChat
-import com.example.scratched.transport.meshBLE.AdvertisingPhase
+import com.example.scratched.transport.BLE.AdvertisingPhase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import com.example.scratched.utilities.bluetooth.BluetoothState

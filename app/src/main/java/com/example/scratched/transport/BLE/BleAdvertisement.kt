@@ -1,4 +1,4 @@
-package com.example.scratched.transport.meshBLE
+package com.example.scratched.transport.BLE
 
 import java.nio.ByteBuffer
 import java.util.Locale

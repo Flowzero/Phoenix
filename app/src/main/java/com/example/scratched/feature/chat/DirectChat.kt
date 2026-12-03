@@ -2,16 +2,16 @@ package com.example.scratched.feature.chat
 
 import com.example.scratched.user.UserProfile
 import com.example.scratched.transport.Transport
-import com.example.scratched.transport.LinkListener
-import com.example.scratched.transport.meshBLE.HostLinkManager
-import com.example.scratched.transport.meshBLE.ClientLinkManager
+import com.example.scratched.transport.ConnectionListener
+import com.example.scratched.transport.BLE.server.BleServer
+import com.example.scratched.transport.BLE.client.BleClient
 import android.util.Log
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import com.example.scratched.transport.meshBLE.BleAdvertiser
+import com.example.scratched.transport.BLE.BleAdvertiser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.ArrayDeque
@@ -51,8 +51,8 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
         mutable.value = ChatState(ChatPhase.SETUP, peer, "Подключение…")
         guarded {
             val bluetooth = checkNotNull(manager)
-            val next = if (address == null) HostLinkManager(app, listener, bluetooth)
-                else ClientLinkManager(app, listener, bluetooth.adapter.getRemoteDevice(address))
+            val next = if (address == null) BleServer(app, listener, bluetooth)
+                else BleClient(app, listener, bluetooth.adapter.getRemoteDevice(address))
             link = next
             armTimeout()
             next.open()
@@ -60,7 +60,7 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
     }
 
     // Transport callbacks are serialized on the main thread and scoped to the active link.
-    private val listener = object : LinkListener {
+    private val listener = object : ConnectionListener {
         override fun dispatch(source: Transport, action: () -> Unit) {
             handler.post { if (source === link) guarded(action) }
         }
@@ -68,12 +68,12 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
         override fun onListening(source: Transport) = listen()
 
         override fun onConnected(source: Transport) {
-            if (source is HostLinkManager) accepting()
+            if (source is BleServer) accepting()
         }
 
         override fun onReady(source: Transport) {
             // The client initiates the profile exchange; the host waits for it.
-            if (source is ClientLinkManager) {
+            if (source is BleClient) {
                 check(source.write(introduction())) { "Failed to send client profile" }
             }
         }
@@ -82,7 +82,7 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
             if (!identityReceived) {
                 identify(bytes)
                 identityReceived = true
-                if (source is HostLinkManager) {
+                if (source is BleServer) {
                     check(source.write(introduction())) { "Failed to send host profile" }
                 }
                 finishHandshake()
@@ -114,7 +114,7 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
     }
 
     fun advertisingFailed(reason: String) {
-        if (link is HostLinkManager && mutable.value.phase == ChatPhase.WAITING) end(reason)
+        if (link is BleServer && mutable.value.phase == ChatPhase.WAITING) end(reason)
     }
 
     internal fun accepting() {
@@ -193,7 +193,7 @@ class DirectChat(context: Context, private val advertiser: BleAdvertiser) {
         handler.removeCallbacks(timeout)
         val old = link
         link = null
-        if (old is HostLinkManager) advertiser.stopAdvertising()
+        if (old is BleServer) advertiser.stopAdvertising()
         old?.close()
         identityWritten = false
         identityReceived = false

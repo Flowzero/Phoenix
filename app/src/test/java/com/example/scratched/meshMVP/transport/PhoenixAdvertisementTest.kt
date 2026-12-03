@@ -1,6 +1,6 @@
 package com.example.scratched.meshMVP.transport
 
-import com.example.scratched.transport.meshBLE.BleAdvertisement
+import com.example.scratched.transport.BLE.BleAdvertisement
 
 import org.junit.Assert.*
 import org.junit.Test

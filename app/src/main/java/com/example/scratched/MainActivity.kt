@@ -47,8 +47,8 @@ import kotlinx.coroutines.launch
 
 
 
-import com.example.scratched.transport.meshBLE.BleScanner
-import com.example.scratched.transport.meshBLE.BleAdvertiser
+import com.example.scratched.transport.BLE.BleScanner
+import com.example.scratched.transport.BLE.BleAdvertiser
 import com.example.scratched.feature.chat.ChatPhase
 import com.example.scratched.feature.chat.DirectChat
 import kotlinx.coroutines.CoroutineScope
